@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import me.sisko.left4chat.chat.ChatListener;
 import me.sisko.left4chat.chat.ChatSubscriber;
+import me.sisko.left4chat.command.CustomCommands;
 import me.sisko.left4chat.command.DiscordCommand;
 import me.sisko.left4chat.command.ListCommand;
 import me.sisko.left4chat.command.LockdownCommand;
@@ -174,6 +175,8 @@ public final class Left4Chat extends JavaPlugin {
 
     private void registerCommands() {
         MessageCommand message = new MessageCommand(this);
+        CustomCommands custom = new CustomCommands(this);
+        getServer().getPluginManager().registerEvents(custom, this);
 
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             var commands = event.registrar();
@@ -199,6 +202,7 @@ public final class Left4Chat extends JavaPlugin {
                     new SimpleCommands.Reload(this));
             commands.register("list", "List everyone online across the network", List.of(),
                     new ListCommand(this));
+            custom.register(commands);
         });
     }
 
