@@ -1,13 +1,16 @@
 # Version catalogue. Bump a version here and the whole build picks it up.
+#
+# What we ship, and the build plugins, are ranges within one major version. The lockfiles hold the versions in use:
+# run `./gradlew dependencies --write-locks` after a change here.
+# What the server provides is exact, so that we never compile against something newer than it runs.
 [versions]
-# Paper's API artifact for the 26.2 release line. Its class files are major
-# version 69 (Java 25), so the toolchain must match.
-paper = "26.2.build.112-stable"
+# Only its Minecraft version matters. left4ops changes it when the servers move to a new one.
+paper = "26.3.build.278-stable"
 luckperms = "5.5"
-jedis = "8.0.0"
-hikari = "7.1.0"
-postgresql = "42.7.13"
-shadow = "9.6.1"
+jedis = "8.+"
+hikari = "7.+"
+postgresql = "42.+"
+shadow = "9.+"
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }

@@ -8,7 +8,7 @@ version = "2.0.1"
 description = "Cross-server chat, private messages, AFK and Discord sync for Left4Craft"
 
 java {
-    // Paper 26.2's API class files are major version 69 (Java 25), so the
+    // Paper's API class files are major version 69 (Java 25), so the
     // compiler has to be at least 25 to read them.
     toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
@@ -72,8 +72,10 @@ tasks.shadowJar {
     exclude("com/google/errorprone/**")
 
     // The service-file transformer has to see every copy of
-    // META-INF/services/java.sql.Driver before it can merge them.
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    // META-INF/services/java.sql.Driver before it can merge them. Of everything
+    // else one copy is enough, and with two the jar comes out different every time.
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    filesMatching("META-INF/services/**") { duplicatesStrategy = DuplicatesStrategy.INCLUDE }
     mergeServiceFiles()
 }
 
