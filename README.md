@@ -38,7 +38,7 @@ installed it answers them first.
 
 | | |
 |---|---|
-| Server | Paper 26.2 |
+| Server | Paper 26 |
 | Java | 25 |
 | Required | LuckPerms, Redis, PostgreSQL |
 | Optional | Nicky (nicknames) |
@@ -68,11 +68,11 @@ CREATE TABLE discord_users (
 
 ## Building
 
-Needs **JDK 25** — Paper 26.2's API class files are major version 69, so an
+Needs **JDK 25** — Paper 26's API class files are major version 69, so an
 older compiler cannot read them.
 
 ```sh
-gradle build
+./gradlew build
 # -> build/libs/left4chat-2.0.0.jar
 ```
 
