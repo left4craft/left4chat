@@ -1,0 +1,167 @@
+# Our own simple commands. This file is inside the jar and is the same on every server, so change it
+# here and release, not on a server.
+#
+# Every command does one of these:
+#   text  sends lines to whoever typed it. A line can also open a link or run a command when clicked.
+#         {player} is the player's name.
+#   say   the player says it in chat. Its colours only show if they may use colours in chat.
+#   run   the player runs another command, with their own permissions. Nothing here runs as the console.
+#   menu  opens a menu whose items run commands
+#
+# say and run add whatever was typed after the command: "/gmc Steve" runs "/gamemode creative Steve".
+#
+# Optional:
+#   aliases     other names for it
+#   servers     only on these, by server-name in config.yml. Without it, on all of them.
+#   permission  needed to use it
+
+help:
+  menu: 'Help Menu'
+  items:
+    - slot: 1
+      material: DIAMOND
+      name: '&6Wiki'
+      lore: ['&e/wiki', '&7All of the information you need']
+      run: wiki
+    - slot: 3
+      material: PAPER
+      name: '&6Commands'
+      lore: ['&e/ehelp', '&7All commands (on this server only)']
+      run: ehelp
+    - slot: 5
+      material: COMPASS
+      name: '&6Discord'
+      lore: ['&e/discord', '&7Join the Discord server to ask for help']
+      run: discord
+    - slot: 7
+      material: BOOK
+      name: '&6Links'
+      lore: ['&e/website', '&7Links to the website and other pages']
+      run: website
+
+# The list /help shows without our menu.
+bhelp:
+  run: bukkit:help
+
+rules:
+  text:
+    - '&9» &8&nLeft&4&n4&6&nCraft&r &b&nRules'
+    - ' '
+    - '&91. &7Be respectful to all players and staff'
+    - '&92. &7Use in-game chat appropriately'
+    - '&93. &7No griefing or raiding'
+    - '&94. &7All players must agree to PvP'
+    - '&95. &7No hacked / modified clients (including minimap mods)'
+    - '&96. &7Discrimination of age, sex, or race etc will not be tolerated.'
+    - ' '
+    - text: '&9» &7Please read the full rules, which can be found at &3l4c.link/rules'
+      open: https://l4c.link/rules
+
+# Links
+
+website:
+  aliases: [web, forums]
+  text:
+    - text: '&9» &bVisit the portal page at &awww.left4craft.org'
+      open: https://www.left4craft.org
+    - text: '&9» &7Wiki: &e/wiki'
+      hover: '&bClick to go to the wiki'
+      run: wiki
+    - text: '&9» &7Vote: &e/vote'
+      hover: '&bClick to vote'
+      run: vote
+    - text: '&9» &7Shop: &e/donate'
+      hover: '&bClick to donate'
+      run: donate
+
+wiki:
+  text:
+    - text: '&9» &7Visit the wiki at &3wiki.left4craft.org'
+      open: https://wiki.left4craft.org
+
+vote:
+  text:
+    - text: '&9» &bVote at &aleft4craft.org/vote &bfor rewards'
+      open: https://l4c.link/vote
+
+donate:
+  text:
+    - text: '&9» &bHello &a{player}&b! Please donate at &aleft4craft.org/shop &bto support Left4Craft'
+      open: https://l4c.link/shop
+
+bans:
+  text:
+    - text: '&9» &7A list of all punishments: &3left4craft.org/bans'
+      open: https://www.left4craft.com/punishments
+
+gameserver:
+  text:
+    - text: '&e/hub &7- Go to hub'
+      hover: '&bClick to go to hub'
+      run: hub
+    - text: '&e/survival &7- Join survival'
+      hover: '&bClick to go to survival'
+      run: survival
+    - text: '&e/creative &7- Join creative'
+      hover: '&bClick to go to creative'
+      run: creative
+
+colors:
+  text:
+    - '&7Formatting / Color Codes'
+    - text: '&3https://wiki.ess3.net/mc/'
+      open: https://wiki.ess3.net/mc/
+    - ''
+    - '&0&&0 &1&&1 &2&&2 &3&&3 &4&&4 &5&&5 &6&&6 &7&&7 &8&&8 &9&&9 &a&&a &b&&b &c&&c &d&&d &e&&e &f&&f &#7289DA&&#RRGGBB'
+    - '&n&&n&r &m&&m&r &l&&l&r &o&&o&r'
+    - ''
+
+esshelp:
+  servers: [survival, creative, partygames]
+  text:
+    - text: '&9» &7Go to the wiki: &3wiki.left4craft.org/essentials'
+      open: https://wiki.left4craft.org/essentials
+    - ''
+    - text: '&9» &7Signs help: &3l4c.link/ess-signs'
+      open: https://l4c.link/ess-signs
+    - text: '&9» &7All commands: &3l4c.link/ess'
+      open: https://l4c.link/ess
+    - ''
+    - '&9» &7Type &e/ehelp &7to view the commands list'
+
+# Greeting new players
+
+welcome:
+  aliases: [wel]
+  say: Welcome to Left4Craft!
+
+wmsg1:
+  say: 'Please read &e/rules'
+
+wmsg2:
+  say: 'Type &e/discord &fto join the Discord server'
+
+# Shortcuts
+
+gmc:
+  permission: left4craft.gamemode
+  run: gamemode creative
+
+gms:
+  permission: left4craft.gamemode
+  run: gamemode survival
+
+cos:
+  aliases: [toys]
+  servers: [hub, survival, creative]
+  run: cosmetics
+
+toggletree:
+  aliases: [tt]
+  servers: [survival]
+  run: ta toggle
+
+rtp:
+  aliases: [wild]
+  servers: [survival, creative]
+  run: tpr

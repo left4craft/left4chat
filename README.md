@@ -24,10 +24,15 @@ and in Discord.
   `minecraft.console.<server-name>.in`, so the proxy and Discord bot can
   execute commands on this server. Every relayed command is logged. `restart`
   maps to `stop`, and players are moved to `fallback-server` first.
+- **Simple commands** — `/help`, `/rules`, `/vote`, `/gmc` and others that only
+  show text, open a menu or run another command, listed in
+  [commands.yml](src/main/resources/commands.yml).
 - **Admin commands** — `/announce`, `/ggivecosmetic`, `/chatreload`.
 
 The console relay replaces the old standalone **Left4Craft** plugin — remove
 that plugin when installing Left4Chat, or every relayed command runs twice.
+The simple commands replace **MyCommand**, which has to go too: while it is
+installed it answers them first.
 
 ## Requirements
 
@@ -37,7 +42,7 @@ that plugin when installing Left4Chat, or every relayed command runs twice.
 | Java | 25 |
 | Required | LuckPerms, Redis, PostgreSQL |
 | Optional | Nicky (nicknames) |
-| Replaces | Left4Craft (remove it) |
+| Replaces | Left4Craft and MyCommand (remove them) |
 
 ## Configuration
 
