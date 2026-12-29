@@ -4,6 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import io.loyloy.nicky.api.NicknameService;
+import me.sisko.left4chat.text.AmpersandColors;
 import org.bukkit.Server;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
@@ -22,9 +23,11 @@ import org.bukkit.plugin.RegisteredServiceProvider;
 public final class Nicknames {
 
     private final NicknameService service;
+    private final boolean installed;
 
-    private Nicknames(NicknameService service) {
+    Nicknames(NicknameService service, boolean installed) {
         this.service = service;
+        this.installed = installed;
     }
 
     /**
@@ -34,13 +37,19 @@ public final class Nicknames {
      * @return the wrapper, backed by Nicky if it is installed
      */
     public static Nicknames of(Server server) {
+        // Nicky disables itself when its database is down, and its classes go with
+        // it, so do not touch NicknameService unless it is running.
+        if (!server.getPluginManager().isPluginEnabled("Nicky")) {
+            return new Nicknames(null, server.getPluginManager().getPlugin("Nicky") != null);
+        }
+
         RegisteredServiceProvider<NicknameService> registration =
                 server.getServicesManager().getRegistration(NicknameService.class);
-        return new Nicknames(registration == null ? null : registration.getProvider());
+        return new Nicknames(registration == null ? null : registration.getProvider(), true);
     }
 
     /**
-     * Whether Nicky is present.
+     * Whether Nicky is running.
      *
      * @return true if nicknames are available
      */
@@ -67,6 +76,23 @@ public final class Nicknames {
      */
     public Optional<String> raw(UUID uuid) {
         return service == null ? Optional.empty() : service.rawNickname(uuid);
+    }
+
+    /**
+     * A player's nickname with the formatting stripped, waiting for Nicky to load
+     * it. The other lookups cannot tell a player with no nickname from one whose
+     * nickname has not loaded yet. Blocks; call from an async thread.
+     *
+     * @param uuid     the player
+     * @param username the name to use if they have no nickname
+     * @return the plain display name, or empty if Nicky is installed but did not
+     *         start, which leaves their nickname unknown
+     */
+    public Optional<String> load(UUID uuid, String username) {
+        if (service == null) {
+            return installed ? Optional.empty() : Optional.of(username);
+        }
+        return Optional.of(service.loadNickname(uuid).map(AmpersandColors::strip).orElse(username));
     }
 
     /**

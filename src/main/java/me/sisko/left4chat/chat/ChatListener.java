@@ -20,9 +20,10 @@ import org.bukkit.event.player.PlayerQuitEvent;
 /**
  * Turns local chat into a message on the {@code minecraft.chat} channel.
  *
- * <p>Nothing is ever shown by the vanilla chat path: the event is cancelled and
- * every server -- including this one -- renders the message when it comes back
- * around through Redis. That is how a message typed on survival reaches hub.
+ * <p>Nothing is ever shown by the vanilla chat path: the event is cancelled,
+ * this server renders the message straight away, and every other server renders
+ * it when it arrives through Redis. Not waiting for our own copy to come back
+ * keeps local chat working while Redis is down.
  *
  * <p>Listens to Paper's {@link AsyncChatEvent} rather than the deprecated
  * {@code AsyncPlayerChatEvent}, so the message arrives as a component instead of
@@ -31,12 +32,14 @@ import org.bukkit.event.player.PlayerQuitEvent;
 public final class ChatListener implements Listener {
 
     private final Left4Chat plugin;
+    private final ChatSubscriber renderer;
 
     /** How many times each unverified player has been warned during lockdown. */
     private final Map<UUID, Integer> warnings = new ConcurrentHashMap<>();
 
     public ChatListener(Left4Chat plugin) {
         this.plugin = plugin;
+        this.renderer = new ChatSubscriber(plugin);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -54,7 +57,7 @@ public final class ChatListener implements Listener {
             return;
         }
 
-        // Always cancel: the message is echoed back over Redis instead.
+        // Always cancel: the message is rendered below instead.
         event.setCancelled(true);
 
         plugin.afk().markActive(player);
@@ -66,6 +69,7 @@ public final class ChatListener implements Listener {
 
         JsonObject payload = new JsonObject();
         payload.addProperty("type", "chat");
+        payload.addProperty("origin", ChatSubscriber.ORIGIN);
         payload.addProperty("uuid", player.getUniqueId().toString());
         payload.addProperty("name", username);
         payload.addProperty("nick", nick);
@@ -77,6 +81,7 @@ public final class ChatListener implements Listener {
         payload.addProperty("format", player.hasPermission(config.chat().formatPermission()));
         payload.addProperty("timestamp", System.currentTimeMillis());
 
+        renderer.render(payload);
         plugin.redis().publish(config.keys().chatChannel(), payload.toString());
     }
 
@@ -97,7 +102,7 @@ public final class ChatListener implements Listener {
         if (player.hasPermission(config.chat().verifiedPermission())) {
             return false;
         }
-        if (!"true".equals(plugin.redis().get(config.keys().lockdownKey()))) {
+        if (!plugin.chatLocked()) {
             return false;
         }
 

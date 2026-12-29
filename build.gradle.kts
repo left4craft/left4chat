@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "me.sisko"
-version = "2.1.0"
+version = "2.2.0"
 description = "Cross-server chat, private messages, AFK and Discord sync for Left4Craft"
 
 java {
@@ -26,6 +26,11 @@ dependencies {
     // with `./gradlew -p ../Nicky build && cp ../Nicky/build/libs/Nicky-*.jar libs/`.
     compileOnly(files("libs/Nicky-2.0.0.jar"))
 
+    testImplementation(libs.paper.api)
+    testImplementation(files("libs/Nicky-2.0.0.jar"))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.launcher)
+
     implementation(libs.jedis)
     implementation(libs.hikaricp)
     implementation(libs.postgresql)
@@ -35,6 +40,10 @@ tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release = 25
     options.compilerArgs.addAll(listOf("-Xlint:all", "-parameters"))
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 tasks.processResources {

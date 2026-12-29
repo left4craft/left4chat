@@ -146,6 +146,18 @@ public final class AmpersandColors {
     }
 
     /**
+     * Escapes text so that {@link #format} shows it exactly as written, on one
+     * line. Section signs are dropped, because the client formats text after
+     * them wherever they appear.
+     *
+     * @param text untrusted text
+     * @return the escaped markup
+     */
+    public static String literal(String text) {
+        return text.replace("§", "").replaceAll("\\p{Cntrl}+", " ").replace("&", "&&");
+    }
+
+    /**
      * Renders ampersand markup and throws the formatting away.
      *
      * @param text the markup

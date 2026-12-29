@@ -38,17 +38,20 @@ public final class LockdownCommand extends PluginCommand {
         }
 
         String who = name;
-        async(() -> toggle(who));
+        async(() -> toggle(sender, who));
     }
 
-    private void toggle(String who) {
+    private void toggle(CommandSender sender, String who) {
         Left4ChatConfig config = plugin.config();
 
         boolean locked = "true".equals(
                 plugin.redis().getOrSet(config.keys().lockdownKey(), "false"));
         boolean nowLocked = !locked;
 
-        plugin.redis().set(config.keys().lockdownKey(), String.valueOf(nowLocked));
+        if (!plugin.storeChatLock(nowLocked)) {
+            error(sender, "Could not change the chat lock. Try again.");
+            return;
+        }
 
         if (nowLocked) {
             announce(config.messages().chatLocked().replace("{player}", who));

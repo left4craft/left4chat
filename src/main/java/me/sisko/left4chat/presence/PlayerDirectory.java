@@ -1,8 +1,10 @@
 package me.sisko.left4chat.presence;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -128,39 +130,32 @@ public final class PlayerDirectory {
     }
 
     /**
-     * Who a player last messaged. Blocks; call from an async thread.
+     * Who a player last exchanged a private message with, whichever of them
+     * wrote it. Blocks; call from an async thread.
      *
-     * @param sender the sender's username
-     * @return the recipient's username, if there is one
+     * @param username the player's username
+     * @return the other player's username, if there is one
      */
-    public Optional<String> lastRecipient(String sender) {
-        String raw = redis.getOrSet(keys.repliesKey(), "{}");
-        try {
-            JsonObject replies = JsonParser.parseString(raw).getAsJsonObject();
-            JsonElement recipient = replies.get(sender);
-            return recipient == null || recipient.isJsonNull()
-                    ? Optional.empty()
-                    : Optional.of(recipient.getAsString());
-        } catch (Exception e) {
-            logger.log(Level.WARNING, "Could not parse " + keys.repliesKey() + ": " + raw, e);
-            return Optional.empty();
-        }
+    public Optional<String> replyTarget(String username) {
+        return Optional.ofNullable(redis.getField(repliesKey(), username));
     }
 
     /**
-     * Records who a player last messaged. Blocks; call from an async thread.
+     * Records a private message, so that {@code /r} from either player reaches
+     * the other. Blocks; call from an async thread.
      *
      * @param sender    the sender's username
      * @param recipient the recipient's username
      */
-    public void setLastRecipient(String sender, String recipient) {
-        String raw = redis.getOrSet(keys.repliesKey(), "{}");
-        try {
-            JsonObject replies = JsonParser.parseString(raw).getAsJsonObject();
-            replies.addProperty(sender, recipient);
-            redis.set(keys.repliesKey(), replies.toString());
-        } catch (Exception e) {
-            logger.log(Level.WARNING, "Could not update " + keys.repliesKey(), e);
-        }
+    public void recordMessage(String sender, String recipient) {
+        Map<String, String> both = new HashMap<>(); // Map.of refuses a message to yourself
+        both.put(sender, recipient);
+        both.put(recipient, sender);
+        redis.setFields(repliesKey(), both);
+    }
+
+    /** A hash, so that servers can't undo each other's writes. The key without this holds the old JSON. */
+    private String repliesKey() {
+        return keys.repliesKey() + ".hash";
     }
 }

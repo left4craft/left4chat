@@ -37,6 +37,9 @@ public final class DiscordLinkRepository implements AutoCloseable {
     private final HikariDataSource dataSource;
     private final String table;
 
+    /** Whether the table is known to exist. */
+    private volatile boolean tableReady;
+
     /**
      * Connection details.
      *
@@ -73,6 +76,8 @@ public final class DiscordLinkRepository implements AutoCloseable {
         config.setMaximumPoolSize(Math.max(1, settings.poolSize()));
         config.setMinimumIdle(1);
         config.setConnectionTimeout(5_000L);
+        // Start without the database if need be; the pool keeps trying.
+        config.setInitializationFailTimeout(-1L);
         config.setMaxLifetime(1_800_000L);
         config.addDataSourceProperty("sslmode", settings.sslMode());
         // pgjdbc cannot read the OS trust store the way libpq's
@@ -91,14 +96,23 @@ public final class DiscordLinkRepository implements AutoCloseable {
     }
 
     /**
-     * Creates the table if this is a fresh database.
+     * Creates the table if this is a fresh database. Blocks; call from an async
+     * thread.
      *
-     * <p>The old plugin assumed the table was already there, because it always
-     * had been. Nothing has created it in PostgreSQL yet.
+     * <p>If this fails, the next query to reach the database does it instead.
      *
      * @throws SQLException if the database is unreachable or refuses the DDL
      */
     public void createTable() throws SQLException {
+        connect().close();
+    }
+
+    private Connection connect() throws SQLException {
+        Connection connection = dataSource.getConnection();
+        if (tableReady) {
+            return connection;
+        }
+
         String ddl = """
                 CREATE TABLE IF NOT EXISTS %s (
                   uuid      UUID PRIMARY KEY,
@@ -106,10 +120,14 @@ public final class DiscordLinkRepository implements AutoCloseable {
                   discordID BIGINT UNIQUE
                 )""".formatted(table);
 
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(ddl)) {
+        try (PreparedStatement statement = connection.prepareStatement(ddl)) {
             statement.execute();
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
         }
+        tableReady = true;
+        return connection;
     }
 
     /**
@@ -118,9 +136,10 @@ public final class DiscordLinkRepository implements AutoCloseable {
      *
      * @param uuid the player
      * @return the Discord snowflake, or empty if they have not linked
+     * @throws SQLException if the lookup failed, so whether they linked is unknown
      */
-    public OptionalLong findDiscordId(UUID uuid) {
-        try (Connection connection = dataSource.getConnection();
+    public OptionalLong findDiscordId(UUID uuid) throws SQLException {
+        try (Connection connection = connect();
              PreparedStatement statement = connection.prepareStatement(
                      "SELECT discordID FROM " + table + " WHERE uuid = ?")) {
             statement.setObject(1, uuid);
@@ -131,9 +150,6 @@ public final class DiscordLinkRepository implements AutoCloseable {
                 long id = set.getLong("discordID");
                 return set.wasNull() ? OptionalLong.empty() : OptionalLong.of(id);
             }
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Could not look up the Discord link for " + uuid, e);
-            return OptionalLong.empty();
         }
     }
 
@@ -160,14 +176,14 @@ public final class DiscordLinkRepository implements AutoCloseable {
      * it before. Blocks; call from an async thread.
      *
      * @param uuid      the player
-     * @param nick      the plain nickname
      * @param discordId the Discord snowflake
      * @return the snowflake this player was linked to before, if any
+     * @throws SQLException if the link was not saved
      */
-    public OptionalLong link(UUID uuid, String nick, long discordId) {
+    public OptionalLong link(UUID uuid, long discordId) throws SQLException {
         OptionalLong previous = findDiscordId(uuid);
 
-        try (Connection connection = dataSource.getConnection()) {
+        try (Connection connection = connect()) {
             boolean autoCommit = connection.getAutoCommit();
             connection.setAutoCommit(false);
             try {
@@ -182,13 +198,11 @@ public final class DiscordLinkRepository implements AutoCloseable {
                     statement.executeUpdate();
                 }
                 try (PreparedStatement statement = connection.prepareStatement("""
-                        INSERT INTO %s (uuid, nick, discordID) VALUES (?, ?, ?)
-                        ON CONFLICT (uuid) DO UPDATE
-                        SET nick = EXCLUDED.nick, discordID = EXCLUDED.discordID
+                        INSERT INTO %s (uuid, discordID) VALUES (?, ?)
+                        ON CONFLICT (uuid) DO UPDATE SET discordID = EXCLUDED.discordID
                         """.formatted(table))) {
                     statement.setObject(1, uuid);
-                    statement.setString(2, nick);
-                    statement.setLong(3, discordId);
+                    statement.setLong(2, discordId);
                     statement.executeUpdate();
                 }
                 connection.commit();
@@ -198,9 +212,6 @@ public final class DiscordLinkRepository implements AutoCloseable {
             } finally {
                 connection.setAutoCommit(autoCommit);
             }
-        } catch (SQLException e) {
-            logger.log(Level.SEVERE, "Could not link " + uuid + " to Discord account " + discordId, e);
-            return OptionalLong.empty();
         }
 
         return previous;
@@ -216,7 +227,7 @@ public final class DiscordLinkRepository implements AutoCloseable {
     }
 
     private void execute(String sql, Binder binder) {
-        try (Connection connection = dataSource.getConnection();
+        try (Connection connection = connect();
              PreparedStatement statement = connection.prepareStatement(sql)) {
             binder.bind(statement);
             statement.executeUpdate();

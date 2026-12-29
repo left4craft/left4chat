@@ -13,7 +13,8 @@ import org.bukkit.SoundCategory;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /reply <message>} -- messages whoever you last spoke to.
+ * {@code /reply <message>} -- messages whoever you last exchanged a private
+ * message with.
  *
  * <p>The old version handed off by calling {@code player.chat("/msg ...")},
  * which round-tripped through the chat pipeline and would have been published to
@@ -50,16 +51,15 @@ public final class ReplyCommand extends PluginCommand {
         String body = join(args, 0);
 
         async(() -> {
-            Optional<String> recipient = plugin.playerDirectory().lastRecipient(player.getName());
+            Optional<String> recipient = plugin.playerDirectory().replyTarget(player.getName());
             if (recipient.isEmpty()) {
-                player.sendMessage(Component.text(
-                        "There is nobody to whom you can reply.", NamedTextColor.RED));
+                player.sendMessage(Component.text("Nobody to reply to.", NamedTextColor.RED));
                 return;
             }
 
             String target = recipient.get();
             if (plugin.playerDirectory().byUsername(target).isEmpty()) {
-                player.sendMessage(Component.text(target + " is currently offline.", NamedTextColor.RED));
+                player.sendMessage(Component.text(target + " is offline.", NamedTextColor.RED));
                 sync(() -> player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT,
                         SoundCategory.PLAYERS, 5.0f, 0.5f));
                 return;

@@ -36,6 +36,7 @@ public final class PlayerListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         event.quitMessage(null);
         plugin.afk().forget(event.getPlayer());
+        plugin.forgetDiscordRole(event.getPlayer());
     }
 
     /**

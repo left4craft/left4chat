@@ -98,7 +98,7 @@ selector:
       name: '&c&lExit Menu'
 
 messages:
-  discord-invite: '&#7289DA[Discord&fSync&#7289DA] Join here: &b&ndiscord.left4craft.org'
+  discord-invite: '&#7289DA[Discord&fSync&#7289DA] Join here: &b&ndiscord.left4craft.com'
   verify-required: '&cYou must verify with &6/verify&c to message other players!'
   verify-warning: '&cYou must verify your account with &6/verify&c before chatting or you will be &lpermbanned&r&c (Warning {warning}/{max})'
   verified: '&aAccount Verified! You may now chat freely.'
@@ -107,8 +107,8 @@ messages:
   restarting: '&cThe server you were on is restarting, so you have been moved to hub.'
   chat-locked: '&c&l{player}&c has locked the server chat!'
   chat-locked-hint: '&bAll unverified guests must use &a/verify to chat'
-  chat-unlocked: '&a{player} has unlocked the server chat!'
-  first-join: '&d{player} has joined Left4Craft for the first time!'
+  chat-unlocked: '&aChat is unlocked.'
+  first-join: '&d{player} joined for the first time!'
 
   # {count} and {players} are filled in; {players} becomes "player" or "players".
   list-header: '&6There are &c{count} &6{players} online:'

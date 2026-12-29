@@ -53,7 +53,7 @@ public record Left4ChatConfig(
      * @param consoleChannelFormat console relay, with {@code {server}} substituted
      * @param playerListKey        JSON array of everyone online, written by the proxy
      * @param afkKey               JSON array of AFK players
-     * @param repliesKey           JSON object mapping sender to last recipient
+     * @param repliesKey           with {@code .hash} added, maps each player to who {@code /r} reaches
      * @param lockdownKey          {@code "true"} while chat is locked
      * @param syncCodesKey         JSON object of pending Discord sync codes
      */
@@ -244,7 +244,7 @@ public record Left4ChatConfig(
     private static Messages messages(ConfigurationSection section) {
         return new Messages(
                 section.getString("discord-invite",
-                        "&#7289DA[Discord&fSync&#7289DA] Join here: &b&ndiscord.left4craft.org"),
+                        "&#7289DA[Discord&fSync&#7289DA] Join here: &b&ndiscord.left4craft.com"),
                 section.getString("verify-required",
                         "&cYou must verify with &6/verify&c to message other players!"),
                 section.getString("verify-warning",
@@ -257,8 +257,8 @@ public record Left4ChatConfig(
                         "&cThe server you were on is restarting, so you have been moved to hub."),
                 section.getString("chat-locked", "&c&l{player}&c has locked the server chat!"),
                 section.getString("chat-locked-hint", "&bAll unverified guests must use &a/verify to chat"),
-                section.getString("chat-unlocked", "&a{player} has unlocked the server chat!"),
-                section.getString("first-join", "&d{player} has joined Left4Craft for the first time!"),
+                section.getString("chat-unlocked", "&aChat is unlocked."),
+                section.getString("first-join", "&d{player} joined for the first time!"),
                 section.getString("list-header", "&6There are &c{count} &6{players} online:"),
                 section.getString("list-staff", "&6Staff: &r"),
                 section.getString("list-players", "&6Players: &r"),

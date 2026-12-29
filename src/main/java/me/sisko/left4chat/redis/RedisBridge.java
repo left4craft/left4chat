@@ -102,9 +102,10 @@ public final class RedisBridge implements AutoCloseable {
      *
      * @param channel the channel
      * @param message the payload
+     * @return whether Redis took it
      */
-    public void publish(String channel, String message) {
-        run("publish to " + channel, redis -> redis.publish(channel, message));
+    public boolean publish(String channel, String message) {
+        return run("publish to " + channel, redis -> redis.publish(channel, message));
     }
 
     /**
@@ -127,9 +128,36 @@ public final class RedisBridge implements AutoCloseable {
      *
      * @param key   the key
      * @param value the value
+     * @return whether Redis took it
      */
-    public void set(String key, String value) {
-        run("set " + key, redis -> redis.set(key, value));
+    public boolean set(String key, String value) {
+        return run("set " + key, redis -> redis.set(key, value));
+    }
+
+    /**
+     * Reads one field of a hash.
+     *
+     * @param key   the key
+     * @param field the field
+     * @return the value, or null if unset or unreachable
+     */
+    public String getField(String key, String field) {
+        try {
+            return client.hget(key, field);
+        } catch (Exception e) {
+            logger.log(Level.WARNING, "Redis get " + key + " failed", e);
+            return null;
+        }
+    }
+
+    /**
+     * Writes fields of a hash in one step, leaving its other fields alone.
+     *
+     * @param key    the key
+     * @param fields the fields
+     */
+    public void setFields(String key, Map<String, String> fields) {
+        run("set " + key, redis -> redis.hset(key, fields));
     }
 
     /**
@@ -237,11 +265,13 @@ public final class RedisBridge implements AutoCloseable {
         }
     }
 
-    private void run(String what, Consumer<RedisClient> action) {
+    private boolean run(String what, Consumer<RedisClient> action) {
         try {
             action.accept(client);
+            return true;
         } catch (Exception e) {
             logger.log(Level.WARNING, "Redis " + what + " failed", e);
+            return false;
         }
     }
 

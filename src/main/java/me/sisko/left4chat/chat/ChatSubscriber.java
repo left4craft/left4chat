@@ -3,6 +3,8 @@ package me.sisko.left4chat.chat;
 import java.sql.Timestamp;
 import java.util.UUID;
 import java.util.logging.Level;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -29,6 +31,17 @@ import org.bukkit.entity.Player;
  */
 public final class ChatSubscriber {
 
+    /**
+     * Marks chat published by this server, which has already shown it. Unique per
+     * start rather than the configured server name, so that two servers sharing
+     * a name cannot hide each other's chat.
+     */
+    static final String ORIGIN = UUID.randomUUID().toString();
+
+    /** The bot's {@code discord_prefix}: role colour, role, display name. */
+    private static final Pattern DISCORD_PREFIX = Pattern.compile(
+            "&#7289DA\\[Discord(&[0-9a-f])?(.*?)&#7289DA\\]&r (.*) &#7289DA&l»&r ");
+
     private final Left4Chat plugin;
 
     public ChatSubscriber(Left4Chat plugin) {
@@ -49,10 +62,18 @@ public final class ChatSubscriber {
             return;
         }
 
-        if (!json.has("type")) {
+        if (!json.has("type") || ORIGIN.equals(string(json, "origin", ""))) {
             return;
         }
+        render(json);
+    }
 
+    /**
+     * Shows one message to this server.
+     *
+     * @param json the payload
+     */
+    void render(JsonObject json) {
         try {
             switch (json.get("type").getAsString()) {
                 case "chat" -> chat(json);
@@ -66,7 +87,7 @@ public final class ChatSubscriber {
                 }
             }
         } catch (Exception e) {
-            plugin.getLogger().log(Level.WARNING, "Could not render a chat message: " + raw, e);
+            plugin.getLogger().log(Level.WARNING, "Could not render a chat message: " + json, e);
         }
     }
 
@@ -96,18 +117,44 @@ public final class ChatSubscriber {
     private void discordChat(JsonObject json) {
         Component hover = Component.text()
                 .append(Component.text("Discord username:\n", NamedTextColor.BLUE))
-                .append(Component.text(json.get("discord_username").getAsString() + "\n",
-                        NamedTextColor.GRAY))
+                .append(AmpersandColors.format("&7"
+                        + AmpersandColors.literal(json.get("discord_username").getAsString()) + "\n"))
                 .append(Component.text("Timestamp:\n", NamedTextColor.BLUE))
                 .append(Component.text(timestamp(json) + "\n", NamedTextColor.GRAY))
                 .append(Component.text("Click to tag on Discord", NamedTextColor.DARK_AQUA))
                 .build();
 
-        Component username = AmpersandColors.format(json.get("discord_prefix").getAsString())
+        Component username = discordPrefix(json)
                 .hoverEvent(HoverEvent.showText(hover))
                 .clickEvent(ClickEvent.suggestCommand("<@" + json.get("discord_id").getAsString() + "> "));
 
-        broadcast(Component.textOfChildren(username, content(json)));
+        // Discord users have no colour permissions, whatever the payload says.
+        broadcast(Component.textOfChildren(username, AmpersandColors.format(
+                AmpersandColors.literal(json.get("content").getAsString()))));
+    }
+
+    /**
+     * Renders who wrote a Discord message, with the role and display name as
+     * literal text.
+     *
+     * <p>Only the role's colour is taken from {@code discord_prefix}. Bots that do
+     * not send {@code discord_role} and {@code discord_name} have them cut out
+     * of it too.
+     */
+    static Component discordPrefix(JsonObject json) {
+        String prefix = string(json, "discord_prefix", "");
+        Matcher parts = DISCORD_PREFIX.matcher(prefix);
+        boolean parsed = parts.matches();
+
+        String color = parsed && parts.group(1) != null ? parts.group(1) : "&7";
+        String role = string(json, "discord_role", parsed ? parts.group(2) : null);
+        String name = string(json, "discord_name", parsed ? parts.group(3) : null);
+        if (role == null || name == null) {
+            return AmpersandColors.format(AmpersandColors.literal(prefix));
+        }
+
+        return AmpersandColors.format("&#7289DA[Discord" + color + AmpersandColors.literal(role)
+                + "&#7289DA]&r " + AmpersandColors.literal(name) + " &#7289DA&l»&r ");
     }
 
     private void privateMessage(JsonObject json) {

@@ -11,6 +11,8 @@ jedis = "8.+"
 hikari = "7.+"
 postgresql = "42.+"
 shadow = "9.+"
+junit = "5.+"
+junit-launcher = "1.+"
 
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
@@ -18,6 +20,8 @@ luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms" }
 jedis = { module = "redis.clients:jedis", version.ref = "jedis" }
 hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit-launcher" }
 
 [plugins]
 shadow = { id = "com.gradleup.shadow", version.ref = "shadow" }

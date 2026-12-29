@@ -7,19 +7,25 @@ and in Discord.
 
 ## Features
 
-- **Network chat** — publishes local chat to the `minecraft.chat` Redis channel
-  and renders whatever comes back from other servers and the Discord bot.
-  Colour (`left4chat.color`) and formatting (`left4chat.format`) codes are
-  permission-gated.
+- **Network chat** — shows local chat at once, publishes it to the
+  `minecraft.chat` Redis channel, and renders whatever arrives from other
+  servers and the Discord bot. If Redis is down, chat still works within each
+  server. Colour (`left4chat.color`) and formatting (`left4chat.format`) codes
+  are permission-gated. Text from Discord is always shown literally.
 - **Private messages** — `/msg` and `/reply` reach anyone on the network,
-  addressed by username or nickname.
+  addressed by username or nickname. `/reply` goes to the last person you
+  exchanged a message with, whoever wrote it. These commands and their short
+  forms (`/m`, `/t`, `/tell`, `/pm`, `/w`, `/whisper`, `/r`) take over from
+  EssentialsX's.
 - **`/list`** — everyone online across all servers, staff first.
 - **`/game`** — the server selector menu.
 - **`/afk`** — away status, shared network-wide.
 - **`/discord <code>`** — links a Minecraft account to a Discord account,
-  stored in PostgreSQL.
+  stored in PostgreSQL. If the database is down, linking stops
+  working until it is back; chat does not need it.
 - **Spam defence** — `/verify` opens an item-picking captcha; `/chatlock`
-  restricts chat to verified players while riding out spambot waves.
+  restricts chat to verified players while riding out spambot waves. Other
+  servers follow within five seconds.
 - **Console relay** — runs commands published to
   `minecraft.console.<server-name>.in`, so the proxy and Discord bot can
   execute commands on this server. Every relayed command is logged. `restart`
@@ -73,7 +79,7 @@ older compiler cannot read them.
 
 ```sh
 ./gradlew build
-# -> build/libs/left4chat-2.0.0.jar
+# -> build/libs/left4chat-2.2.0.jar
 ```
 
 `libs/Nicky-2.0.0.jar` is the sibling [left4craft/Nicky](https://github.com/left4craft/Nicky)

@@ -1,15 +1,20 @@
 package me.sisko.left4chat.integration;
 
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 
 import net.luckperms.api.LuckPerms;
+import net.luckperms.api.event.user.UserDataRecalculateEvent;
 import net.luckperms.api.model.user.User;
 import net.luckperms.api.model.group.Group;
 import net.luckperms.api.node.Node;
 import net.luckperms.api.node.NodeType;
 import net.luckperms.api.query.QueryOptions;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 
 /**
  * Permission, group and prefix lookups.
@@ -28,14 +33,36 @@ public final class Permissions {
     }
 
     /**
-     * The player's primary group, lowercased.
+     * The player's heaviest group, lowercased. Also counts the groups that their
+     * own groups inherit, as {@code patron-paid} is only a way to get
+     * {@code patron}. LuckPerms' own primary group leaves those out.
      *
      * @param player the player
      * @return the group name, or {@code "default"} if LuckPerms has not loaded them
      */
     public String primaryGroup(Player player) {
         User user = luckPerms.getUserManager().getUser(player.getUniqueId());
-        return user == null ? "default" : user.getPrimaryGroup().toLowerCase(java.util.Locale.ROOT);
+        return user == null ? "default" : primaryGroup(user);
+    }
+
+    private String primaryGroup(User user) {
+        return user.getInheritedGroups(queryOptions(user)).stream()
+                .max(Comparator.comparingInt(group -> group.getWeight().orElse(0)))
+                .map(Group::getName)
+                .orElseGet(user::getPrimaryGroup)
+                .toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Calls back whenever a player's permissions may have changed, on any
+     * thread. LuckPerms ends this with the plugin.
+     *
+     * @param plugin   the plugin
+     * @param listener takes the player
+     */
+    public void onUpdate(Plugin plugin, Consumer<UUID> listener) {
+        luckPerms.getEventBus().subscribe(plugin, UserDataRecalculateEvent.class,
+                event -> listener.accept(event.getUser().getUniqueId()));
     }
 
     /**
@@ -129,7 +156,7 @@ public final class Permissions {
         }).thenApply(ignored -> true);
     }
 
-    private CompletableFuture<Void> modify(UUID uuid, java.util.function.Consumer<User> action) {
+    private CompletableFuture<Void> modify(UUID uuid, Consumer<User> action) {
         return luckPerms.getUserManager().modifyUser(uuid, action);
     }
 
