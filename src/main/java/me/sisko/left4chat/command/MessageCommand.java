@@ -177,8 +177,9 @@ public final class MessageCommand extends PluginCommand {
         payload.addProperty("color", sender.hasPermission(config.chat().colorPermission()));
         payload.addProperty("format", sender.hasPermission(config.chat().formatPermission()));
 
-        plugin.redis().publish(config.keys().chatChannel(), payload.toString());
+        // First, or a quick /r could still go to whoever wrote before.
         plugin.playerDirectory().recordMessage(sender.getName(), recipient.username());
+        plugin.redis().publish(config.keys().chatChannel(), payload.toString());
     }
 
     private void deny(Player player) {

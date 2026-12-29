@@ -171,7 +171,7 @@ public final class Left4Chat extends JavaPlugin {
         // of which are written by other servers. Five seconds is far cheaper than the old
         // behaviour of re-reading them on every command and every keystroke.
         pollTask = getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
-            chatLocked = "true".equals(redis.get(config.keys().lockdownKey()));
+            refreshChatLock();
             playerDirectory.refresh();
             afk.refresh();
         }, 20L, 100L);
@@ -275,7 +275,7 @@ public final class Left4Chat extends JavaPlugin {
         String role = discordRoles.get(uuid);
         Player player = getServer().getPlayer(uuid);
         if (role != null && player != null && !role.equals(discordRole(group))) {
-            syncDiscordProfile(player);
+            runDiscordSync(player, false);
         }
     }
 
@@ -295,59 +295,78 @@ public final class Left4Chat extends JavaPlugin {
      * @param player the player
      */
     public void syncDiscordProfile(Player player) {
+        // Not a role, so a change that comes before this has finished counts as one.
+        discordRoles.putIfAbsent(player.getUniqueId(), "");
+        runDiscordSync(player, true);
+    }
+
+    /** One at a time, each with the rank of that moment, so the last one sent is the right one. */
+    private void runDiscordSync(Player player, boolean always) {
+        getServer().getScheduler().runTaskAsynchronously(this, () -> {
+            synchronized (discordRoles) {
+                sendDiscordProfile(player, always);
+            }
+        });
+    }
+
+    private void sendDiscordProfile(Player player, boolean always) {
         String username = player.getName();
         UUID uuid = player.getUniqueId();
         String group = permissions.primaryGroup(player);
-
-        boolean unranked = !group.equals(discordRole(group));
         String role = discordRole(group);
-        discordRoles.put(uuid, role);
+        boolean unranked = !group.equals(role);
 
-        getServer().getScheduler().runTaskAsynchronously(this, () -> {
-            OptionalLong discordId;
-            try {
-                discordId = discordLinks.findDiscordId(uuid);
-            } catch (SQLException e) {
-                getLogger().log(Level.WARNING, "Could not look up the Discord link for " + username, e);
-                return;
-            }
-            if (discordId.isEmpty()) {
-                getLogger().fine("No Discord account linked for " + username);
-                return;
-            }
+        if (!always && role.equals(discordRoles.get(uuid))) {
+            return;
+        }
 
-            // Their next server does this, and Nicky would keep what we load here.
-            if (!player.isOnline()) {
-                return;
-            }
+        OptionalLong discordId;
+        try {
+            discordId = discordLinks.findDiscordId(uuid);
+        } catch (SQLException e) {
+            getLogger().log(Level.WARNING, "Could not look up the Discord link for " + username, e);
+            return;
+        }
+        if (discordId.isEmpty()) {
+            getLogger().fine("No Discord account linked for " + username);
+            discordRoles.replace(uuid, role); // linking one sends it
+            return;
+        }
 
-            String id = String.valueOf(discordId.getAsLong());
+        // Their next server does this, and Nicky would keep what we load here.
+        if (!player.isOnline()) {
+            return;
+        }
 
-            nicknames.load(uuid, username).ifPresent(nickname -> {
-                JsonObject setUser = new JsonObject();
-                setUser.addProperty("command", "setuser");
-                setUser.addProperty("id", id);
-                setUser.addProperty("nick", nickname);
-                redis.publish(config.keys().botCommandChannel(), setUser.toString());
+        String id = String.valueOf(discordId.getAsLong());
 
-                // Keep the stored nickname current, so the bot's own queries agree.
-                discordLinks.saveNickname(uuid, nickname);
-            });
+        nicknames.load(uuid, username).ifPresent(nickname -> {
+            JsonObject setUser = new JsonObject();
+            setUser.addProperty("command", "setuser");
+            setUser.addProperty("id", id);
+            setUser.addProperty("nick", nickname);
+            redis.publish(config.keys().botCommandChannel(), setUser.toString());
 
-            JsonObject setGroup = new JsonObject();
-            setGroup.addProperty("command", "setgroup");
-            setGroup.addProperty("id", id);
-            setGroup.addProperty("group", role);
-
-            redis.publish(config.keys().botCommandChannel(), setGroup.toString());
-
-            getLogger().info("Linked Minecraft account " + username + " to Discord account " + id);
-
-            if (unranked) {
-                permissions.addToGroup(player, "user")
-                        .thenAccept(changed -> getLogger().info("Promoted " + username + " to user."));
-            }
+            // Keep the stored nickname current, so the bot's own queries agree.
+            discordLinks.saveNickname(uuid, nickname);
         });
+
+        JsonObject setGroup = new JsonObject();
+        setGroup.addProperty("command", "setgroup");
+        setGroup.addProperty("id", id);
+        setGroup.addProperty("group", role);
+
+        // Otherwise the next change to their permissions tries again.
+        if (redis.publish(config.keys().botCommandChannel(), setGroup.toString())) {
+            discordRoles.replace(uuid, role);
+        }
+
+        getLogger().info("Linked Minecraft account " + username + " to Discord account " + id);
+
+        if (unranked) {
+            permissions.addToGroup(player, "user")
+                    .thenAccept(changed -> getLogger().info("Promoted " + username + " to user."));
+        }
     }
 
     /**
@@ -405,13 +424,28 @@ public final class Left4Chat extends JavaPlugin {
         return chatLocked;
     }
 
+    /** Synchronized with {@link #storeChatLock}, so that it can't bring back an older value. */
+    private synchronized void refreshChatLock() {
+        String stored = redis.get(config.keys().lockdownKey());
+        // Null also means that Redis is down, which must not unlock chat.
+        if (stored != null) {
+            chatLocked = stored.equals("true");
+        }
+    }
+
     /**
-     * Records a change to the lock without waiting for the next poll.
+     * Changes the lock on every server, and here without waiting for the next
+     * poll. Blocks; call from an async thread.
      *
-     * @param locked whether chat is now locked
+     * @param locked whether to lock chat
+     * @return whether Redis took it. If not, nothing changed
      */
-    public void setChatLocked(boolean locked) {
+    public synchronized boolean storeChatLock(boolean locked) {
+        if (!redis.set(config.keys().lockdownKey(), String.valueOf(locked))) {
+            return false;
+        }
         chatLocked = locked;
+        return true;
     }
 
     /**

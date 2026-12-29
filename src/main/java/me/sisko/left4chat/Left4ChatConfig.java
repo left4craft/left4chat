@@ -53,7 +53,7 @@ public record Left4ChatConfig(
      * @param consoleChannelFormat console relay, with {@code {server}} substituted
      * @param playerListKey        JSON array of everyone online, written by the proxy
      * @param afkKey               JSON array of AFK players
-     * @param repliesKey           JSON object mapping each player to who {@code /r} reaches
+     * @param repliesKey           with {@code .hash} added, maps each player to who {@code /r} reaches
      * @param lockdownKey          {@code "true"} while chat is locked
      * @param syncCodesKey         JSON object of pending Discord sync codes
      */
