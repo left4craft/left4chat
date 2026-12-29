@@ -4,7 +4,7 @@ import java.util.Comparator;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.event.user.UserDataRecalculateEvent;
@@ -54,16 +54,15 @@ public final class Permissions {
     }
 
     /**
-     * Calls back with the player's {@link #primaryGroup} whenever their
-     * permissions may have changed, on any thread. LuckPerms ends this with the
-     * plugin.
+     * Calls back whenever a player's permissions may have changed, on any
+     * thread. LuckPerms ends this with the plugin.
      *
      * @param plugin   the plugin
-     * @param listener takes the player and the group
+     * @param listener takes the player
      */
-    public void onUpdate(Plugin plugin, BiConsumer<UUID, String> listener) {
-        luckPerms.getEventBus().subscribe(plugin, UserDataRecalculateEvent.class, event ->
-                listener.accept(event.getUser().getUniqueId(), primaryGroup(event.getUser())));
+    public void onUpdate(Plugin plugin, Consumer<UUID> listener) {
+        luckPerms.getEventBus().subscribe(plugin, UserDataRecalculateEvent.class,
+                event -> listener.accept(event.getUser().getUniqueId()));
     }
 
     /**
@@ -157,7 +156,7 @@ public final class Permissions {
         }).thenApply(ignored -> true);
     }
 
-    private CompletableFuture<Void> modify(UUID uuid, java.util.function.Consumer<User> action) {
+    private CompletableFuture<Void> modify(UUID uuid, Consumer<User> action) {
         return luckPerms.getUserManager().modifyUser(uuid, action);
     }
 

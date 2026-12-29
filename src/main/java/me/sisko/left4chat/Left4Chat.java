@@ -106,7 +106,7 @@ public final class Left4Chat extends JavaPlugin {
         getServer().getPluginManager().registerEvents(captcha, this);
 
         registerCommands();
-        permissions.onUpdate(this, this::onRankUpdate);
+        permissions.onUpdate(this, this::onPermissionUpdate);
     }
 
     @Override
@@ -271,10 +271,10 @@ public final class Left4Chat extends JavaPlugin {
     }
 
     /** Gives a player who is online their new rank on Discord too. */
-    private void onRankUpdate(UUID uuid, String group) {
-        String role = discordRoles.get(uuid);
+    private void onPermissionUpdate(UUID uuid) {
         Player player = getServer().getPlayer(uuid);
-        if (role != null && player != null && !role.equals(discordRole(group))) {
+        // Whether the rank changed is only known once a sync that is running has finished.
+        if (player != null && discordRoles.containsKey(uuid)) {
             runDiscordSync(player, false);
         }
     }
@@ -295,7 +295,7 @@ public final class Left4Chat extends JavaPlugin {
      * @param player the player
      */
     public void syncDiscordProfile(Player player) {
-        // Not a role, so a change that comes before this has finished counts as one.
+        // Not a role yet, but from now on changes count.
         discordRoles.putIfAbsent(player.getUniqueId(), "");
         runDiscordSync(player, true);
     }
