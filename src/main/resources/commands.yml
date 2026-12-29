@@ -62,36 +62,36 @@ rules:
 website:
   aliases: [web, forums]
   text:
-    - text: '&9» &bVisit the portal page at &awww.left4craft.org'
-      open: https://www.left4craft.org
+    - text: '&9» &bWebsite: &awww.left4craft.com'
+      open: https://www.left4craft.com
     - text: '&9» &7Wiki: &e/wiki'
       hover: '&bClick to go to the wiki'
       run: wiki
     - text: '&9» &7Vote: &e/vote'
       hover: '&bClick to vote'
       run: vote
-    - text: '&9» &7Shop: &e/donate'
-      hover: '&bClick to donate'
-      run: donate
+    - text: '&9» &7Shop: &e/shop'
+      hover: '&bClick to open the shop'
+      run: shop
 
 wiki:
   text:
-    - text: '&9» &7Visit the wiki at &3wiki.left4craft.org'
-      open: https://wiki.left4craft.org
+    - text: '&9» &7Visit the wiki at &3wiki.left4craft.com'
+      open: https://wiki.left4craft.com
 
 vote:
   text:
-    - text: '&9» &bVote at &aleft4craft.org/vote &bfor rewards'
+    - text: '&9» &bVote at &aleft4craft.com/vote &bfor rewards'
       open: https://l4c.link/vote
 
-donate:
+shop:
   text:
-    - text: '&9» &bHello &a{player}&b! Please donate at &aleft4craft.org/shop &bto support Left4Craft'
+    - text: '&9» &bSupport the server at &aleft4craft.com/shop'
       open: https://l4c.link/shop
 
 bans:
   text:
-    - text: '&9» &7A list of all punishments: &3left4craft.org/bans'
+    - text: '&9» &7A list of all punishments: &3left4craft.com/punishments'
       open: https://www.left4craft.com/punishments
 
 gameserver:
@@ -119,8 +119,8 @@ colors:
 esshelp:
   servers: [survival, creative, partygames]
   text:
-    - text: '&9» &7Go to the wiki: &3wiki.left4craft.org/essentials'
-      open: https://wiki.left4craft.org/essentials
+    - text: '&9» &7Go to the wiki: &3wiki.left4craft.com/essentials'
+      open: https://wiki.left4craft.com/essentials
     - ''
     - text: '&9» &7Signs help: &3l4c.link/ess-signs'
       open: https://l4c.link/ess-signs

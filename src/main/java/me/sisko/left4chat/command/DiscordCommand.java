@@ -1,7 +1,9 @@
 package me.sisko.left4chat.command;
 
+import java.sql.SQLException;
 import java.util.Map;
 import java.util.OptionalLong;
+import java.util.logging.Level;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -91,12 +93,21 @@ public final class DiscordCommand extends PluginCommand {
             return;
         }
 
-        // Claim the code so it cannot be redeemed twice.
-        codes.remove(discordId);
+        // Claim the code first, so it cannot be redeemed twice.
+        JsonElement claimed = codes.remove(discordId);
         plugin.redis().set(config.keys().syncCodesKey(), codes.toString());
 
-        String nick = plugin.nicknames().plain(player.getUniqueId(), player.getName());
-        OptionalLong previous = plugin.discordLinks().link(player.getUniqueId(), nick, snowflake);
+        OptionalLong previous;
+        try {
+            previous = plugin.discordLinks().link(player.getUniqueId(), snowflake);
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Could not link " + player.getName()
+                    + " to Discord account " + discordId, e);
+            player.sendMessage(Component.text(
+                    "Account linking is down. Try again later.", NamedTextColor.RED));
+            restore(discordId, claimed);
+            return;
+        }
 
         // Tell the bot to demote whoever held this link before, if anyone.
         if (previous.isPresent() && previous.getAsLong() != snowflake) {
@@ -111,5 +122,23 @@ public final class DiscordCommand extends PluginCommand {
                 "Successfully synced to discord account " + discordId, NamedTextColor.GREEN));
 
         plugin.syncDiscordProfile(player);
+    }
+
+    /**
+     * Puts a claimed code back so it can be tried again. Re-reads the key, since
+     * the bot may have written to it meanwhile, and leaves a newer code alone.
+     */
+    private void restore(String discordId, JsonElement claimed) {
+        String key = plugin.config().keys().syncCodesKey();
+        String raw = plugin.redis().get(key);
+        if (raw == null) {
+            return;
+        }
+
+        JsonObject codes = JsonParser.parseString(raw).getAsJsonObject();
+        if (!codes.has(discordId)) {
+            codes.add(discordId, claimed);
+            plugin.redis().set(key, codes.toString());
+        }
     }
 }

@@ -113,8 +113,7 @@ public final class MessageCommand extends PluginCommand {
         }
 
         if (candidates.isEmpty()) {
-            sender.sendMessage(Component.text(
-                    "No usernames or nicknames start with " + recipientName + ".", NamedTextColor.RED));
+            sender.sendMessage(Component.text(recipientName + " is offline.", NamedTextColor.RED));
             deny(sender);
             return;
         }
@@ -179,7 +178,7 @@ public final class MessageCommand extends PluginCommand {
         payload.addProperty("format", sender.hasPermission(config.chat().formatPermission()));
 
         plugin.redis().publish(config.keys().chatChannel(), payload.toString());
-        plugin.playerDirectory().setLastRecipient(sender.getName(), recipient.username());
+        plugin.playerDirectory().recordMessage(sender.getName(), recipient.username());
     }
 
     private void deny(Player player) {

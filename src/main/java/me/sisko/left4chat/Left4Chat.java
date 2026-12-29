@@ -1,7 +1,11 @@
 package me.sisko.left4chat;
 
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalLong;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 import com.google.gson.JsonObject;
@@ -56,6 +60,12 @@ public final class Left4Chat extends JavaPlugin {
     private ServerSelector selector;
     private Captcha captcha;
 
+    /** The rank last sent to Discord, for everyone on this server. */
+    private final Map<UUID, String> discordRoles = new ConcurrentHashMap<>();
+
+    /** Whether chat is locked. Refreshed from Redis, so that chat never waits for it. */
+    private volatile boolean chatLocked;
+
     private BukkitTask pollTask;
 
     @Override
@@ -72,7 +82,7 @@ public final class Left4Chat extends JavaPlugin {
         permissions = new Permissions(luckPerms.getProvider());
         nicknames = Nicknames.of(getServer());
         if (!nicknames.available()) {
-            getLogger().warning("Nicky is not installed; players will be shown by username.");
+            getLogger().warning("Nicky is not running; players will be shown by username.");
         }
 
         // Built before start(), because start() opens the console relay and a
@@ -96,6 +106,7 @@ public final class Left4Chat extends JavaPlugin {
         getServer().getPluginManager().registerEvents(captcha, this);
 
         registerCommands();
+        permissions.onUpdate(this, this::onRankUpdate);
     }
 
     @Override
@@ -140,7 +151,7 @@ public final class Left4Chat extends JavaPlugin {
 
         redis = new RedisBridge(getLogger(), config.redis());
         discordLinks = new DiscordLinkRepository(getLogger(), config.database());
-        discordLinks.createTable();
+        checkDatabase(discordLinks);
 
         playerDirectory = new PlayerDirectory(getLogger(), redis, config.keys());
         afk = new AfkService(this, redis, config.keys(), config.afk(), permissions);
@@ -156,10 +167,11 @@ public final class Left4Chat extends JavaPlugin {
 
         redis.startSubscriber();
 
-        // One async poll refreshes the roster and the AFK set, both of which are
-        // written by other servers. Five seconds is far cheaper than the old
+        // One async poll refreshes the chat lock, the roster and the AFK set, all
+        // of which are written by other servers. Five seconds is far cheaper than the old
         // behaviour of re-reading them on every command and every keystroke.
         pollTask = getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
+            chatLocked = "true".equals(redis.get(config.keys().lockdownKey()));
             playerDirectory.refresh();
             afk.refresh();
         }, 20L, 100L);
@@ -173,8 +185,21 @@ public final class Left4Chat extends JavaPlugin {
                 + "/" + config.database().database());
     }
 
+    /** Only account linking needs the database, so start without waiting for it. */
+    private void checkDatabase(DiscordLinkRepository links) {
+        getServer().getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                links.createTable();
+            } catch (SQLException e) {
+                getLogger().warning("Postgres is unreachable, so account linking is down until it"
+                        + " is back: " + e.getMessage());
+            }
+        });
+    }
+
     private void registerCommands() {
         MessageCommand message = new MessageCommand(this);
+        ReplyCommand reply = new ReplyCommand(this, message);
         CustomCommands custom = new CustomCommands(this);
         getServer().getPluginManager().registerEvents(custom, this);
 
@@ -186,10 +211,15 @@ public final class Left4Chat extends JavaPlugin {
                     new SimpleCommands.Announce(this));
             commands.register("game", "Open the server selector", List.of(),
                     new SimpleCommands.Game(this));
-            commands.register("msg", "Message a player on any server",
-                    List.of("m", "tell", "pm", "message", "w", "whisper"), message);
-            commands.register("reply", "Reply to the last message you received", List.of("r"),
-                    new ReplyCommand(this, message));
+            // Registered one by one because Paper skips an alias that another
+            // plugin already has, and EssentialsX has most of these. A command's
+            // own name takes over.
+            for (String label : List.of("msg", "m", "t", "tell", "pm", "message", "w", "whisper")) {
+                commands.register(label, "Message a player on any server", List.of(), message);
+            }
+            for (String label : List.of("reply", "r")) {
+                commands.register(label, "Reply to your last private message", List.of(), reply);
+            }
             commands.register("afk", "Toggle AFK status", List.of(),
                     new SimpleCommands.Afk(this));
             commands.register("ggivecosmetic", "Grant cosmetics network-wide", List.of(),
@@ -240,6 +270,24 @@ public final class Left4Chat extends JavaPlugin {
                 });
     }
 
+    /** Gives a player who is online their new rank on Discord too. */
+    private void onRankUpdate(UUID uuid, String group) {
+        String role = discordRoles.get(uuid);
+        Player player = getServer().getPlayer(uuid);
+        if (role != null && player != null && !role.equals(discordRole(group))) {
+            syncDiscordProfile(player);
+        }
+    }
+
+    /** Linking an account makes a guest a user. */
+    private static String discordRole(String group) {
+        return group.equals("guest") || group.equals("default") ? "user" : group;
+    }
+
+    void forgetDiscordRole(Player player) {
+        discordRoles.remove(player.getUniqueId());
+    }
+
     /**
      * Pushes a player's nickname and rank to the Discord bot, and promotes them
      * out of the guest group once they have linked an account.
@@ -248,36 +296,50 @@ public final class Left4Chat extends JavaPlugin {
      */
     public void syncDiscordProfile(Player player) {
         String username = player.getName();
-        java.util.UUID uuid = player.getUniqueId();
-        String nickname = nicknames.plain(uuid, username);
+        UUID uuid = player.getUniqueId();
         String group = permissions.primaryGroup(player);
 
-        boolean unranked = group.equals("guest") || group.equals("default");
+        boolean unranked = !group.equals(discordRole(group));
+        String role = discordRole(group);
+        discordRoles.put(uuid, role);
 
         getServer().getScheduler().runTaskAsynchronously(this, () -> {
-            OptionalLong discordId = discordLinks.findDiscordId(uuid);
+            OptionalLong discordId;
+            try {
+                discordId = discordLinks.findDiscordId(uuid);
+            } catch (SQLException e) {
+                getLogger().log(Level.WARNING, "Could not look up the Discord link for " + username, e);
+                return;
+            }
             if (discordId.isEmpty()) {
                 getLogger().fine("No Discord account linked for " + username);
                 return;
             }
 
+            // Their next server does this, and Nicky would keep what we load here.
+            if (!player.isOnline()) {
+                return;
+            }
+
             String id = String.valueOf(discordId.getAsLong());
 
-            JsonObject setUser = new JsonObject();
-            setUser.addProperty("command", "setuser");
-            setUser.addProperty("id", id);
-            setUser.addProperty("nick", nickname);
+            nicknames.load(uuid, username).ifPresent(nickname -> {
+                JsonObject setUser = new JsonObject();
+                setUser.addProperty("command", "setuser");
+                setUser.addProperty("id", id);
+                setUser.addProperty("nick", nickname);
+                redis.publish(config.keys().botCommandChannel(), setUser.toString());
+
+                // Keep the stored nickname current, so the bot's own queries agree.
+                discordLinks.saveNickname(uuid, nickname);
+            });
 
             JsonObject setGroup = new JsonObject();
             setGroup.addProperty("command", "setgroup");
             setGroup.addProperty("id", id);
-            setGroup.addProperty("group", unranked ? "user" : group);
+            setGroup.addProperty("group", role);
 
-            redis.publish(config.keys().botCommandChannel(), setUser.toString());
             redis.publish(config.keys().botCommandChannel(), setGroup.toString());
-
-            // Keep the stored nickname current, so the bot's own queries agree.
-            discordLinks.saveNickname(uuid, nickname);
 
             getLogger().info("Linked Minecraft account " + username + " to Discord account " + id);
 
@@ -331,6 +393,25 @@ public final class Left4Chat extends JavaPlugin {
      */
     public Nicknames nicknames() {
         return nicknames;
+    }
+
+    /**
+     * Whether chat is locked to verified players. Never blocks -- answers from
+     * the last poll.
+     *
+     * @return whether chat is locked
+     */
+    public boolean chatLocked() {
+        return chatLocked;
+    }
+
+    /**
+     * Records a change to the lock without waiting for the next poll.
+     *
+     * @param locked whether chat is now locked
+     */
+    public void setChatLocked(boolean locked) {
+        chatLocked = locked;
     }
 
     /**

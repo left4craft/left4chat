@@ -128,16 +128,17 @@ public final class PlayerDirectory {
     }
 
     /**
-     * Who a player last messaged. Blocks; call from an async thread.
+     * Who a player last exchanged a private message with, whichever of them
+     * wrote it. Blocks; call from an async thread.
      *
-     * @param sender the sender's username
-     * @return the recipient's username, if there is one
+     * @param username the player's username
+     * @return the other player's username, if there is one
      */
-    public Optional<String> lastRecipient(String sender) {
+    public Optional<String> replyTarget(String username) {
         String raw = redis.getOrSet(keys.repliesKey(), "{}");
         try {
             JsonObject replies = JsonParser.parseString(raw).getAsJsonObject();
-            JsonElement recipient = replies.get(sender);
+            JsonElement recipient = replies.get(username);
             return recipient == null || recipient.isJsonNull()
                     ? Optional.empty()
                     : Optional.of(recipient.getAsString());
@@ -148,16 +149,18 @@ public final class PlayerDirectory {
     }
 
     /**
-     * Records who a player last messaged. Blocks; call from an async thread.
+     * Records a private message, so that {@code /r} from either player reaches
+     * the other. Blocks; call from an async thread.
      *
      * @param sender    the sender's username
      * @param recipient the recipient's username
      */
-    public void setLastRecipient(String sender, String recipient) {
+    public void recordMessage(String sender, String recipient) {
         String raw = redis.getOrSet(keys.repliesKey(), "{}");
         try {
             JsonObject replies = JsonParser.parseString(raw).getAsJsonObject();
             replies.addProperty(sender, recipient);
+            replies.addProperty(recipient, sender);
             redis.set(keys.repliesKey(), replies.toString());
         } catch (Exception e) {
             logger.log(Level.WARNING, "Could not update " + keys.repliesKey(), e);

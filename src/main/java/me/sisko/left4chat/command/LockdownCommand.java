@@ -49,6 +49,7 @@ public final class LockdownCommand extends PluginCommand {
         boolean nowLocked = !locked;
 
         plugin.redis().set(config.keys().lockdownKey(), String.valueOf(nowLocked));
+        plugin.setChatLocked(nowLocked);
 
         if (nowLocked) {
             announce(config.messages().chatLocked().replace("{player}", who));
