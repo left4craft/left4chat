@@ -11,7 +11,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 /**
- * An immutable snapshot of {@code config.yml}.
+ * An immutable snapshot of {@code config.yml}, and of the {@code messages.yml} inside the jar.
  *
  * <p>Everything the old plugin reached for through
  * {@code Main.plugin.getConfig().getString(...)} on every single call -- once
@@ -164,17 +164,17 @@ public record Left4ChatConfig(
     /**
      * Reads the settings out of a loaded config.
      *
-     * @param config the plugin config
+     * @param config   the plugin config
+     * @param messages the {@code messages.yml} inside the jar
      * @return the snapshot
      */
-    public static Left4ChatConfig from(FileConfiguration config) {
+    public static Left4ChatConfig from(FileConfiguration config, ConfigurationSection messages) {
         ConfigurationSection redis = section(config, "redis");
         ConfigurationSection database = section(config, "database");
         ConfigurationSection keys = section(config, "redis.keys");
         ConfigurationSection chat = section(config, "chat");
         ConfigurationSection afk = section(config, "afk");
         ConfigurationSection selector = section(config, "selector");
-        ConfigurationSection messages = section(config, "messages");
 
         return new Left4ChatConfig(
                 config.getString("server-name", "hub"),
@@ -241,33 +241,27 @@ public record Left4ChatConfig(
         return new Selector(section.getString("title", "Server Selector"), List.copyOf(entries));
     }
 
-    private static Messages messages(ConfigurationSection section) {
+    private static Messages messages(ConfigurationSection messages) {
         return new Messages(
-                section.getString("discord-invite",
-                        "&#7289DA[Discord&fSync&#7289DA] Join here: &b&ndiscord.left4craft.com"),
-                section.getString("verify-required",
-                        "&cYou must verify with &6/verify&c to message other players!"),
-                section.getString("verify-warning",
-                        "&cYou must verify your account with &6/verify&c before chatting or you will be "
-                                + "&lpermbanned&r&c (Warning {warning}/{max})"),
-                section.getString("verified", "&aAccount Verified! You may now chat freely."),
-                section.getString("captcha-failed", "&cIncorrect CAPTCHA response!"),
-                section.getString("captcha-closed", "&cKicked for incorrect CAPTCHA response!"),
-                section.getString("restarting",
-                        "&cThe server you were on is restarting, so you have been moved to hub."),
-                section.getString("chat-locked", "&c&l{player}&c has locked the server chat!"),
-                section.getString("chat-locked-hint", "&bAll unverified guests must use &a/verify to chat"),
-                section.getString("chat-unlocked", "&aChat is unlocked."),
-                section.getString("first-join", "&d{player} joined for the first time!"),
-                section.getString("list-header", "&6There are &c{count} &6{players} online:"),
-                section.getString("list-staff", "&6Staff: &r"),
-                section.getString("list-players", "&6Players: &r"),
-                section.getString("list-no-staff",
-                        "&fTag &#7289DA@Staff &fon &#7289DADiscord &ffor help whilst no staff are online."),
-                section.getString("list-footer", "&7To sort players by gamemode, type &e/glist"),
-                section.getString("private-message-out", "&c[&6You &c-> &6{nick}&c]&r "),
-                section.getString("private-message-in", "&c[&6{nick}&c -> &6You&c]&r "),
-                section.getString("chat-format", "{prefix}{nick} "));
+                messages.getString("discord-invite"),
+                messages.getString("verify-required"),
+                messages.getString("verify-warning"),
+                messages.getString("verified"),
+                messages.getString("captcha-failed"),
+                messages.getString("captcha-closed"),
+                messages.getString("restarting"),
+                messages.getString("chat-locked"),
+                messages.getString("chat-locked-hint"),
+                messages.getString("chat-unlocked"),
+                messages.getString("first-join"),
+                messages.getString("list-header"),
+                messages.getString("list-staff"),
+                messages.getString("list-players"),
+                messages.getString("list-no-staff"),
+                messages.getString("list-footer"),
+                messages.getString("private-message-out"),
+                messages.getString("private-message-in"),
+                messages.getString("chat-format"));
     }
 
     private static ConfigurationSection section(FileConfiguration config, String path) {

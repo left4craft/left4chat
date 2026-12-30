@@ -19,6 +19,14 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
+    Essentials:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    PlotSquared:
+      load: BEFORE
+      required: false
+      join-classpath: true
 
 permissions:
   left4chat.verified:

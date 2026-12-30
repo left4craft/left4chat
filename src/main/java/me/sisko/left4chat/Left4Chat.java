@@ -1,5 +1,7 @@
 package me.sisko.left4chat;
 
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
@@ -27,11 +29,18 @@ import me.sisko.left4chat.presence.AfkService;
 import me.sisko.left4chat.presence.PlayerDirectory;
 import me.sisko.left4chat.redis.RedisBridge;
 import me.sisko.left4chat.sql.DiscordLinkRepository;
+import me.sisko.left4chat.sql.VoteRepository;
 import me.sisko.left4chat.text.AmpersandColors;
 import me.sisko.left4chat.ui.Captcha;
 import me.sisko.left4chat.ui.ServerSelector;
+import me.sisko.left4chat.vote.DeathBack;
+import me.sisko.left4chat.vote.DeathDrops;
+import me.sisko.left4chat.vote.LockedCommands;
+import me.sisko.left4chat.vote.Votes;
 import net.luckperms.api.LuckPerms;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
@@ -53,6 +62,7 @@ public final class Left4Chat extends JavaPlugin {
     private Left4ChatConfig config;
     private RedisBridge redis;
     private DiscordLinkRepository discordLinks;
+    private Votes votes;
     private Permissions permissions;
     private Nicknames nicknames;
     private PlayerDirectory playerDirectory;
@@ -105,6 +115,16 @@ public final class Left4Chat extends JavaPlugin {
         getServer().getPluginManager().registerEvents(selector, this);
         getServer().getPluginManager().registerEvents(captcha, this);
 
+        PluginManager plugins = getServer().getPluginManager();
+        plugins.registerEvents(new LockedCommands(() -> votes.streaksOn(), survivalWithEssentials(),
+                plugins.isPluginEnabled("PlotSquared")), this);
+        if (survivalWithEssentials()) {
+            plugins.registerEvents(new DeathBack(() -> votes.streaksOn()), this);
+            plugins.registerEvents(new DeathDrops(), this);
+        } else if (config.serverName().equals("survival")) {
+            getLogger().warning("EssentialsX is not running, so nobody is paid for votes.");
+        }
+
         registerCommands();
         permissions.onUpdate(this, this::onPermissionUpdate);
     }
@@ -116,6 +136,9 @@ public final class Left4Chat extends JavaPlugin {
         }
         if (redis != null) {
             redis.close();
+        }
+        if (votes != null) {
+            votes.close();
         }
         if (discordLinks != null) {
             discordLinks.close();
@@ -135,11 +158,15 @@ public final class Left4Chat extends JavaPlugin {
         }
         RedisBridge oldRedis = redis;
         DiscordLinkRepository oldLinks = discordLinks;
+        Votes oldVotes = votes;
 
         start();
 
         if (oldRedis != null) {
             oldRedis.close();
+        }
+        if (oldVotes != null) {
+            oldVotes.close();
         }
         if (oldLinks != null) {
             oldLinks.close();
@@ -147,11 +174,13 @@ public final class Left4Chat extends JavaPlugin {
     }
 
     private void start() throws Exception {
-        config = Left4ChatConfig.from(getConfig());
+        config = Left4ChatConfig.from(getConfig(), YamlConfiguration.loadConfiguration(
+                new InputStreamReader(getResource("messages.yml"), StandardCharsets.UTF_8)));
 
         redis = new RedisBridge(getLogger(), config.redis());
         discordLinks = new DiscordLinkRepository(getLogger(), config.database());
         checkDatabase(discordLinks);
+        votes = new Votes(this, new VoteRepository(discordLinks.dataSource()), survivalWithEssentials());
 
         playerDirectory = new PlayerDirectory(getLogger(), redis, config.keys());
         afk = new AfkService(this, redis, config.keys(), config.afk(), permissions);
@@ -164,6 +193,8 @@ public final class Left4Chat extends JavaPlugin {
             redis.subscribe(channel, new ConsoleRelay(this)::accept);
             getLogger().info("Console relay listening on " + channel);
         }
+
+        redis.subscribe("minecraft.votes", uuid -> votes.pay(UUID.fromString(uuid)));
 
         redis.startSubscriber();
 
@@ -183,6 +214,12 @@ public final class Left4Chat extends JavaPlugin {
         getLogger().info("Redis " + config.redis().host() + ":" + config.redis().port()
                 + ", Postgres " + config.database().host() + ":" + config.database().port()
                 + "/" + config.database().database());
+    }
+
+    /** The server that pays for votes, and where most of what a streak unlocks works. */
+    private boolean survivalWithEssentials() {
+        return config.serverName().equals("survival")
+                && getServer().getPluginManager().isPluginEnabled("Essentials");
     }
 
     /** Only account linking needs the database, so start without waiting for it. */
@@ -394,6 +431,15 @@ public final class Left4Chat extends JavaPlugin {
      */
     public DiscordLinkRepository discordLinks() {
         return discordLinks;
+    }
+
+    /**
+     * Votes and what they pay.
+     *
+     * @return the votes
+     */
+    public Votes votes() {
+        return votes;
     }
 
     /**

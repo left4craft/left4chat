@@ -14,6 +14,11 @@ dependencyResolutionManagement {
             forRepository { maven("https://repo.papermc.io/repository/maven-public/") }
             filter { includeGroupAndSubgroups("io.papermc"); includeGroup("com.mojang"); includeGroup("net.md-5") }
         }
+        // EssentialsX's own repository stops at 2.21.
+        exclusiveContent {
+            forRepository { maven("https://api.modrinth.com/maven") }
+            filter { includeGroup("maven.modrinth") }
+        }
     }
 }
 

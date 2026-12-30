@@ -14,6 +14,7 @@ import me.sisko.left4chat.Left4Chat;
 import me.sisko.left4chat.Left4ChatConfig;
 import me.sisko.left4chat.text.AmpersandColors;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
@@ -40,7 +41,8 @@ public final class DiscordCommand extends PluginCommand {
         Left4ChatConfig config = plugin.config();
 
         if (args.length == 0) {
-            player.sendMessage(AmpersandColors.format(config.messages().discordInvite()));
+            player.sendMessage(AmpersandColors.format(config.messages().discordInvite())
+                    .clickEvent(ClickEvent.openUrl("https://l4c.link/discord")));
             return;
         }
 

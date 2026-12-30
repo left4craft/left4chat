@@ -30,6 +30,7 @@ public final class PlayerListener implements Listener {
         event.joinMessage(null);
         plugin.afk().markActive(event.getPlayer());
         plugin.syncDiscordProfile(event.getPlayer());
+        plugin.votes().pay(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.HIGH)
