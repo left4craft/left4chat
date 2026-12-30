@@ -9,6 +9,8 @@ import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import javax.sql.DataSource;
+
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 
@@ -91,6 +93,8 @@ public final class DiscordLinkRepository implements AutoCloseable {
         // named statements do not survive that, so keep everything unprepared.
         config.addDataSourceProperty("prepareThreshold", "0");
         config.addDataSourceProperty("ApplicationName", "Left4Chat");
+        // Seconds. Without it a lost connection is waited for forever.
+        config.addDataSourceProperty("socketTimeout", "10");
 
         this.dataSource = new HikariDataSource(config);
     }
@@ -105,6 +109,15 @@ public final class DiscordLinkRepository implements AutoCloseable {
      */
     public void createTable() throws SQLException {
         connect().close();
+    }
+
+    /**
+     * The pool, for {@link VoteRepository}.
+     *
+     * @return the pool
+     */
+    public DataSource dataSource() {
+        return dataSource;
     }
 
     private Connection connect() throws SQLException {

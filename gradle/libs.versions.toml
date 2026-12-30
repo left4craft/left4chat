@@ -7,6 +7,9 @@
 # Only its Minecraft version matters. left4ops changes it when the servers move to a new one.
 paper = "26.3.build.278-stable"
 luckperms = "5.5"
+essentialsx = "2.22.1"
+plotsquared = "7.6.1"
+guice = "7.0.0"
 jedis = "8.+"
 hikari = "7.+"
 postgresql = "42.+"
@@ -17,6 +20,9 @@ junit-launcher = "1.+"
 [libraries]
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
 luckperms-api = { module = "net.luckperms:api", version.ref = "luckperms" }
+essentialsx = { module = "maven.modrinth:essentialsx", version.ref = "essentialsx" }
+plotsquared = { module = "com.intellectualsites.plotsquared:plotsquared-core", version.ref = "plotsquared" }
+guice = { module = "com.google.inject:guice", version.ref = "guice" }
 jedis = { module = "redis.clients:jedis", version.ref = "jedis" }
 hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikari" }
 postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }

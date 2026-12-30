@@ -96,30 +96,3 @@ selector:
       server: ''
       material: BARRIER
       name: '&c&lExit Menu'
-
-messages:
-  discord-invite: '&#7289DA[Discord&fSync&#7289DA] Join here: &b&ndiscord.left4craft.com'
-  verify-required: '&cYou must verify with &6/verify&c to message other players!'
-  verify-warning: '&cYou must verify your account with &6/verify&c before chatting or you will be &lpermbanned&r&c (Warning {warning}/{max})'
-  verified: '&aAccount Verified! You may now chat freely.'
-  captcha-failed: '&cIncorrect CAPTCHA response!'
-  captcha-closed: '&cKicked for incorrect CAPTCHA response!'
-  restarting: '&cThe server you were on is restarting, so you have been moved to hub.'
-  chat-locked: '&c&l{player}&c has locked the server chat!'
-  chat-locked-hint: '&bAll unverified guests must use &a/verify to chat'
-  chat-unlocked: '&aChat is unlocked.'
-  first-join: '&d{player} joined for the first time!'
-
-  # {count} and {players} are filled in; {players} becomes "player" or "players".
-  list-header: '&6There are &c{count} &6{players} online:'
-  list-staff: '&6Staff: &r'
-  list-players: '&6Players: &r'
-  list-no-staff: '&fTag &#7289DA@Staff &fon &#7289DADiscord &ffor help whilst no staff are online.'
-  list-footer: '&7To sort players by gamemode, type &e/glist'
-
-  # {nick} is the recipient's or sender's nickname.
-  private-message-out: '&c[&6You &c-> &6{nick}&c]&r '
-  private-message-in: '&c[&6{nick}&c -> &6You&c]&r '
-
-  # {prefix} is the LuckPerms prefix, {nick} the nickname.
-  chat-format: '{prefix}{nick} '

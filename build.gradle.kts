@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "me.sisko"
-version = "2.2.0"
+version = "2.3.0"
 description = "Cross-server chat, private messages, AFK and Discord sync for Left4Craft"
 
 java {
@@ -26,6 +26,11 @@ dependencies {
     // with `./gradlew -p ../Nicky build && cp ../Nicky/build/libs/Nicky-*.jar libs/`.
     compileOnly(files("libs/Nicky-2.0.0.jar"))
 
+    // /back, homes and money on Survival, and the plot limit on Creative.
+    compileOnly(libs.essentialsx) { isTransitive = false }
+    compileOnly(libs.plotsquared) { isTransitive = false }
+    compileOnly(libs.guice) { isTransitive = false } // in PlotSquared's API
+
     testImplementation(libs.paper.api)
     testImplementation(files("libs/Nicky-2.0.0.jar"))
     testImplementation(libs.junit.jupiter)
@@ -44,6 +49,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
+    // Otherwise Gradle keeps the result of a run without a database.
+    inputs.property("testPostgresPort", providers.environmentVariable("TEST_POSTGRES_PORT").orElse(""))
 }
 
 tasks.processResources {
