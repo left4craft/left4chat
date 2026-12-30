@@ -23,8 +23,6 @@ import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
-import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.junit.jupiter.api.Test;
 
@@ -80,8 +78,7 @@ class DeathBackTest {
     }
 
     private void teleport() {
-        hook.onTeleport(new PlayerTeleportEvent(player, new Location(world, 0, 64, 0),
-                new Location(world, 1, 64, 0), TeleportCause.COMMAND));
+        hook.teleported(player);
     }
 
     private void vote() {

@@ -8,6 +8,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.ItemDespawnEvent;
+import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.persistence.PersistentDataType;
@@ -39,15 +40,30 @@ public final class DeathDrops implements Listener {
         }
     }
 
+    /** Only the target is left, and it lasts as long as the longer of the two. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMerge(ItemMergeEvent event) {
+        Item target = event.getTarget();
+        int left = ticksLeft(event.getEntity());
+        if (left > ticksLeft(target)) {
+            target.getPersistentDataContainer().set(LEFT, PersistentDataType.INTEGER, left + target.getTicksLived());
+        }
+    }
+
+    private static int ticksLeft(Item item) {
+        Integer left = item.getPersistentDataContainer().get(LEFT, PersistentDataType.INTEGER);
+        return left == null ? 0 : left - item.getTicksLived();
+    }
+
     /** Cancelling makes the server start the item's age again from 0. The item itself is never replaced. */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDespawn(ItemDespawnEvent event) {
         Item item = event.getEntity();
-        Integer left = item.getPersistentDataContainer().get(LEFT, PersistentDataType.INTEGER);
-        if (left == null || left - item.getTicksLived() < 100) {
+        int left = ticksLeft(item);
+        if (left < 100) {
             return;
         }
-        item.getPersistentDataContainer().set(LEFT, PersistentDataType.INTEGER, left - item.getTicksLived());
+        item.getPersistentDataContainer().set(LEFT, PersistentDataType.INTEGER, left);
         item.setTicksLived(1);
         event.setCancelled(true);
     }

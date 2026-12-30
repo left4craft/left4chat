@@ -2,7 +2,6 @@ package me.sisko.left4chat.vote;
 
 import static me.sisko.left4chat.vote.Fakes.fake;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +15,7 @@ import org.bukkit.damage.DamageSource;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.ItemDespawnEvent;
+import org.bukkit.event.entity.ItemMergeEvent;
 import org.bukkit.event.entity.ItemSpawnEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -40,8 +40,8 @@ class DeathDropsTest {
 
         Drop(double x) { at = new Location(world, x, 65.3, 0); hook.onSpawn(new ItemSpawnEvent(item)); }
 
-        /** Ticks until gone. Every reloadEvery ticks the chunk unloads: age is saved, ticks lived is not. */
-        int life(int rate, int reloadEvery) {
+        /** Ticks until gone. A chunk that unloads saves both counters. */
+        int life(int rate) {
             for (int t = 1; ; t++) {
                 age++; lived++;
                 if (age >= rate) {
@@ -50,7 +50,6 @@ class DeathDropsTest {
                     if (!event.isCancelled()) return t;
                     age = 0;
                 }
-                if (t % reloadEvery == 0) lived = 0;
             }
         }
     }
@@ -62,28 +61,37 @@ class DeathDropsTest {
     @Test
     void deathDropLastsFifteenMinutes() {
         die();
-        assertEquals(18000, new Drop(0).life(6000, 1 << 30));
+        assertEquals(18000, new Drop(0).life(6000));
     }
 
     @Test
     void cobblestoneToo() {
         die();
-        assertEquals(18000, new Drop(0).life(300, 1 << 30), 100);
+        assertEquals(18000, new Drop(0).life(300), 100);
     }
 
     @Test
     void otherItemsKeepFiveMinutes() {
-        assertEquals(6000, new Drop(0).life(6000, 1 << 30)); // no death at all
+        assertEquals(6000, new Drop(0).life(6000)); // no death at all
         die();
-        assertEquals(6000, new Drop(9).life(6000, 1 << 30)); // same tick, somewhere else
+        assertEquals(6000, new Drop(9).life(6000)); // same tick, somewhere else
         tick++;
-        assertEquals(6000, new Drop(0).life(6000, 1 << 30)); // same place, a tick later
+        assertEquals(6000, new Drop(0).life(6000)); // same place, a tick later
     }
 
     @Test
-    void reloadsNeverShortenItAndItStillEnds() {
+    void aMergedStackLastsAsLongAsTheLongerOne() {
+        Drop old = new Drop(0);
+        old.age = old.lived = 2000;
         die();
-        int life = new Drop(0).life(6000, 1000);
-        assertTrue(life >= 18000 && life < 200_000, String.valueOf(life));
+        Drop dropped = new Drop(0);
+        dropped.age = dropped.lived = 500;
+        hook.onMerge(new ItemMergeEvent(dropped.item, old.item));
+        old.age = 500; // the server keeps the younger age
+        assertEquals(17500, old.life(6000), 100);
+
+        Drop other = new Drop(9);
+        hook.onMerge(new ItemMergeEvent(other.item, dropped.item));
+        assertEquals(17500, dropped.life(6000), 100);
     }
 }

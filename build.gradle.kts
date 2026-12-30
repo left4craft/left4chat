@@ -49,6 +49,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.test {
     useJUnitPlatform()
+    // Otherwise Gradle keeps the result of a run without a database.
+    inputs.property("testPostgresPort", providers.environmentVariable("TEST_POSTGRES_PORT").orElse(""))
 }
 
 tasks.processResources {

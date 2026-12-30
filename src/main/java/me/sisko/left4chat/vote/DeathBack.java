@@ -3,6 +3,7 @@ package me.sisko.left4chat.vote;
 import java.util.function.BooleanSupplier;
 
 import me.sisko.left4chat.integration.EssentialsHook;
+import net.ess3.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -12,7 +13,6 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
-import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.persistence.PersistentDataType;
 
 /**
@@ -69,12 +69,14 @@ public class DeathBack implements Listener {
         }
     }
 
-    /** Every EssentialsX teleport, /back included, replaces the spot. */
+    /** EssentialsX says this right before it replaces the spot, for /back too. */
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onTeleport(PlayerTeleportEvent event) {
-        if (event.getCause() == PlayerTeleportEvent.TeleportCause.COMMAND) {
-            event.getPlayer().getPersistentDataContainer().remove(DIED);
-        }
+    public void onTeleport(PreTeleportEvent event) {
+        teleported(event.getTeleportee().getBase());
+    }
+
+    void teleported(Player player) {
+        player.getPersistentDataContainer().remove(DIED);
     }
 
     void setSpot(Player player, Location spot) {
